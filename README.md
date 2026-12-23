@@ -19,7 +19,19 @@ Jeu de surf en 3D dans le navigateur. On prend de la vitesse dans la pente, on d
 | P | Pause |
 | R | Recommencer |
 
-Le jeu accepte aussi une manette, et affiche des commandes tactiles sur téléphone.
+Le jeu accepte aussi une manette.
+
+### Sur téléphone et tablette
+
+Le jeu se tient à deux pouces, en portrait comme en paysage. Sur l'eau, le surfeur avance tout seul.
+
+| Geste | Sur l'eau | En l'air |
+| --- | --- | --- |
+| Pouce gauche, posé n'importe où à gauche | Tourner, freiner vers le bas | Vrille sur les côtés, salto vers le haut ou le bas |
+| Gros bouton | Saut : garder pour charger, relâcher sur la crête | Grab |
+| Petit bouton | Turbo | Superman |
+
+Sur Android, la partie passe en plein écran. Sur iPhone, il faut ajouter la page à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil ») pour jouer sans la barre du navigateur. Une connexion reste nécessaire pour lancer le jeu.
 
 ## Lancer le jeu chez soi
 
@@ -29,7 +41,7 @@ Aucune installation ni compilation : il suffit de servir le dossier.
 python3 -m http.server 8000
 ```
 
-Puis ouvrir <http://localhost:8000>. Il faut un navigateur récent avec WebGL2 et l'accélération graphique activée ; sans carte graphique, le jeu passe tout seul en qualité légère.
+Puis ouvrir <http://localhost:8000>. Il faut un navigateur récent avec WebGL2 et l'accélération graphique activée ; sur téléphone ou sans carte graphique, le jeu passe tout seul en qualité légère. La netteté s'ajuste ensuite à la puissance de l'appareil.
 
 ## Organisation du code
 

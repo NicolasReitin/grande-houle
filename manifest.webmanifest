@@ -1,0 +1,17 @@
+{
+  "name": "Grande Houle",
+  "short_name": "Grande Houle",
+  "description": "Jeu de surf en 3D : décolle sur les crêtes et enchaîne les figures.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#06303c",
+  "theme_color": "#06303c",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

@@ -10,8 +10,15 @@
 <meta property="og:url" content="https://nicolasreitin.github.io/grande-houle/">
 <meta property="og:image" content="https://nicolasreitin.github.io/grande-houle/apercu.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#06303c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grande Houle">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;1,700;1,800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -21,22 +28,23 @@
 <div id="hud">
   <div class="hg"><span class="petit">Score</span><b id="score">0</b><div id="combo"><span id="comboN">×1</span><i><u id="comboT"></u></i></div></div>
   <div id="chrono">2:00</div>
-  <div class="hd"><button id="bPause" class="lien">Pause</button></div>
+  <div class="hd"><button id="bPause" class="lien" aria-label="Pause"><span>Pause</span></button></div>
   <div class="bg"><b id="vitesse">0</b><span class="petit">km/h</span><div class="jauge"><u id="turbo"></u></div><span class="petit">Turbo</span></div>
   <div id="hauteur"><b id="hauteurN">0 m</b><span class="petit">au-dessus de l’eau</span></div>
   <div id="annonce" aria-live="polite"><b id="aTitre"></b><span id="aDetail"></span></div>
-  <p id="conseil"><span class="clavier">Accélère vers la vague, garde <kbd>Espace</kbd> enfoncé puis relâche sur la crête.</span><span class="doigt">Pousse le manche vers la vague, garde Saut enfoncé puis relâche sur la crête.</span></p>
+  <p id="conseil"><span class="clavier">Accélère vers la vague, garde <kbd>Espace</kbd> enfoncé puis relâche sur la crête.</span><span id="guide" class="doigt"></span></p>
 </div>
 
 <div id="tactile">
-  <div id="manche"><div id="boule"></div></div>
-  <div id="boutons"><button data-t="KeyF">Superman</button><button data-t="KeyE">Grab</button><button data-t="ShiftLeft">Turbo</button><button data-t="Space" class="gros">Saut</button></div>
+  <div id="zone"><div id="manche"><div id="boule"></div></div></div>
+  <button id="bB" class="rond" data-t="ShiftLeft"><span>Turbo</span></button>
+  <button id="bA" class="rond" data-t="Space"><span>Saut</span></button>
 </div>
 
 <main id="menu" class="ecran">
   <h1>Grande Houle</h1>
   <p>Décolle sur les crêtes, enchaîne les figures et repose la planche à plat.</p>
-  <div class="choix"><button id="jouer" class="plein">Session de 2 minutes</button><button id="libre">Balade libre</button></div>
+  <div class="choix principal"><button id="jouer" class="plein">Session de 2 minutes</button><button id="libre">Balade libre</button></div>
   <p id="mRecord"></p>
   <dl class="touches">
     <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Tourner, vriller en l’air</dd>
@@ -47,6 +55,7 @@
     <dt><kbd>P</kbd><kbd>R</kbd></dt><dd>Pause, recommencer</dd>
   </dl>
   <div class="choix"><button id="son" class="lien" aria-pressed="true">Son activé</button><button id="qualite" class="lien">Qualité : automatique</button></div>
+  <p id="installe" hidden>Pour jouer en plein écran sur iPhone : Partager, puis « Sur l’écran d’accueil ».</p>
   <p id="avis" hidden>Ton navigateur dessine sans la carte graphique : l’image est réduite et moins fluide. Active « Utiliser l’accélération graphique » dans Paramètres, Système, puis relance-le.</p>
 </main>
 

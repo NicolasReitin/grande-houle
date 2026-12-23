@@ -1,12 +1,14 @@
 // Moteur d'affichage WebGL2.
 const SOLEIL = V.norm([.3, .4, -.9]);
 class Rendu {
-  constructor(canvas, leger) {
+  constructor(canvas, leger, mobile) {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 indisponible');
-    if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('Textures HDR indisponibles');
+    if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('Textures HDR indisponibles');
     gl.getExtension('OES_texture_float_linear');
-    this.canvas = canvas; this.leger = leger; this.echelle = leger ? .5 : 1; this.min = leger ? .3 : .42; this.prog = {};
+    this.canvas = canvas; this.leger = leger; this.min = leger ? .3 : .42;
+    // départ : moitié de la résolution sans carte graphique, environ 750 000 pixels sur téléphone, tout sur ordinateur
+    const d = Math.min(devicePixelRatio || 1, 1.5); this.echelle = !leger ? 1 : mobile ? borne(Math.sqrt(7.5e5 / (canvas.clientWidth * canvas.clientHeight * d * d || 1)), .4, 1) : .5; this.prog = {};
     for (const k in SH) this.prog[k] = this.programme(k, ...SH[k]);
     this.vide = gl.createVertexArray();
     this.creeTextures(); this.creeEau(); this.creeSurfeur(); this.creeEmbruns(); this.creeSillage();
