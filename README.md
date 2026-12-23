@@ -1,0 +1,50 @@
+# Grande Houle
+
+Jeu de surf en 3D dans le navigateur. On prend de la vitesse dans la pente, on décolle sur les crêtes et on enchaîne saltos, vrilles et grabs sur une houle géante.
+
+**[Jouer](https://nicolasreitin.github.io/grande-houle/)**
+
+![Le surfeur en plein virage sur la face d'une vague](apercu.jpg)
+
+## Commandes
+
+| Touche | Action |
+| --- | --- |
+| ← → ou Q D | Tourner, vriller en l'air |
+| ↑ ↓ ou Z S | Accélérer ou freiner, salto en l'air |
+| Espace | Garder pour charger, relâcher pour sauter |
+| E | Grab |
+| F | Superman |
+| Maj | Turbo, rechargé par les figures |
+| P | Pause |
+| R | Recommencer |
+
+Le jeu accepte aussi une manette, et affiche des commandes tactiles sur téléphone.
+
+## Lancer le jeu chez soi
+
+Aucune installation ni compilation : il suffit de servir le dossier.
+
+```bash
+python3 -m http.server 8000
+```
+
+Puis ouvrir <http://localhost:8000>. Il faut un navigateur récent avec WebGL2 et l'accélération graphique activée ; sans carte graphique, le jeu passe tout seul en qualité légère.
+
+## Organisation du code
+
+Tout est écrit en JavaScript et en WebGL2, sans bibliothèque. Les images, le surfeur et les sons sont calculés par le code.
+
+| Fichier | Rôle |
+| --- | --- |
+| `js/maths.js` | Vecteurs et matrices |
+| `js/vagues.js` | Formule de la houle, partagée par la physique et l'image |
+| `js/surfeur.js` | Corps, planche, squelette et poses |
+| `js/shaders.js` | Eau, ciel, peau, embruns et effets de lumière |
+| `js/rendu.js` | Dessin de chaque image |
+| `js/son.js` | Vent, eau et effets sonores |
+| `js/jeu.js` | Physique, figures, score, commandes et caméra |
+
+## Mise en ligne
+
+GitHub Pages publie la branche `main` : chaque `git push` met le site à jour en une minute environ.
