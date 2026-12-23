@@ -301,26 +301,28 @@ void main(){
 }`];
 
 // --- Embruns ---
-SH.embruns = [TETE + `
+// Deux passes : la brume (uGenre 0) en demi-résolution, les gouttes (uGenre 1) en pleine résolution. Ce qui est transparent n'est pas dessiné.
+SH.embruns = [TETE + CIEL + `
 layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec2 c;
-uniform mat4 uVP;uniform vec3 uDroite,uHaut,uCam;out vec2 q;out vec4 v;out vec3 P;
-void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;v=vec4(b.w,c.y,c.x,a.w);
-  vec3 p=a.xyz;
+uniform mat4 uVP;uniform vec3 uDroite,uHaut,uCam;uniform float uGenre;out vec2 q;out vec4 v;out vec3 P;out float Z;flat out vec3 amb;
+void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=k;vec3 p=a.xyz;
+  float z=(uVP*vec4(p,1)).w,vis=b.w*(c.y<.5?smoothstep(1.+a.w*1.2,3.+a.w*4.,z):smoothstep(1.2,3.6,z)); // s'efface tout près de la caméra
+  v=vec4(vis,c.y,c.x,a.w);P=p;Z=z;amb=vec3(0);gl_Position=vec4(0,0,2,1);if(vis<.0008||abs(c.y-uGenre)>.5)return;
   if(c.y<.5){float s=sin(c.x),t=cos(c.x);k=vec2(k.x*t-k.y*s,k.x*s+k.y*t);p+=(uDroite*k.x+uHaut*k.y)*a.w;}
   else{vec3 d=normalize(b.xyz+1e-4),e=normalize(cross(d,uCam-p));p+=e*k.x*a.w+d*k.y*a.w*(1.+length(b.xyz)*.22);}
-  P=p;gl_Position=uVP*vec4(p,1);}`, TETE + CIEL + `
-in vec2 q;in vec4 v;in vec3 P;out vec4 o;uniform sampler2D uProf,uEcume;uniform vec3 uCam;uniform vec2 uEcran;
+  P=p;gl_Position=uVP*vec4(p,1);Z=gl_Position.w;amb=textureLod(uCiel,vec2(.5,.75),7.).rgb;}`, TETE + CIEL + `
+in vec2 q;in vec4 v;in vec3 P;in float Z;flat in vec3 amb;out vec4 o;uniform sampler2D uProf,uEcume;uniform vec3 uCam;uniform vec2 uEcran;
 float lin(float z){return 2.*.15*12000./(12000.15-(z*2.-1.)*(12000.-.15));}
 void main(){
   float r=dot(q,q);if(r>1.)discard;float a=1.-r;
-  float dz=lin(texture(uProf,gl_FragCoord.xy/uEcran).r)-lin(gl_FragCoord.z);
+  float dz=lin(texture(uProf,gl_FragCoord.xy/uEcran).r)-Z;
   if(dz<0.)discard;
   if(v.y<.5){float n=texture(uEcume,q*.21+v.z*.37).b*.65+texture(uEcume,q*.5+v.z).g*.5;a=a*a*smoothstep(.25,.85,n*(.55+a*.7));a*=clamp(dz/(v.w*.6),0.,1.);}
-  a*=v.x*(v.y<.5?smoothstep(1.+v.w*1.2,3.+v.w*4.,lin(gl_FragCoord.z)):smoothstep(1.2,3.6,lin(gl_FragCoord.z)));
+  a*=v.x;
   vec3 d=normalize(P-uCam);float m=max(dot(d,uSoleil),0.);
-  vec3 amb=textureLod(uCiel,vec2(.5,.75),7.).rgb;
   vec3 c=vec3(.9,.94,.96)*(SOL*(.17+.3*pow(m,5.))+amb*1.2);
   o=vec4(c*a,a);}`];
+SH.copie = [PLEIN, TETE + `in vec2 uv;out vec4 o;uniform sampler2D uA;void main(){o=texture(uA,uv);}`];
 
 // --- Image finale ---
 SH.reduit = [PLEIN, TETE + `in vec2 uv;out vec4 o;uniform sampler2D uA;uniform vec2 uPx;uniform float uSeuil;

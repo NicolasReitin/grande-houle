@@ -143,9 +143,12 @@ class Rendu {
     // embruns
     if (s.nE) {
       const z = V.mul(av, -1), dr = V.norm(V.cross(s.haut, z)), ha = V.cross(z, dr);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fImg); gl.viewport(0, 0, l, h); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-      gl.bindVertexArray(this.vaoE); gl.bindBuffer(gl.ARRAY_BUFFER, this.bE); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.dE, 0, s.nE * 10);
-      this.utilise('embruns', { ...com, uDroite: dr, uHaut: ha, uProf: this.tProf, uEcran: [l, h] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.nE); gl.disable(gl.BLEND);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bE); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.dE, 0, s.nE * 10); gl.enable(gl.BLEND);
+      const passe = (f, l, h, uGenre) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, l, h); this.utilise('embruns', { ...com, uDroite: dr, uHaut: ha, uProf: this.tProf, uEcran: [l, h], uGenre }); gl.bindVertexArray(this.vaoE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.nE); };
+      // la brume, floue par nature, est dessinée en demi-résolution (dans la première image du halo, encore libre) puis reportée sur la scène
+      const B = this.halo[0]; gl.bindFramebuffer(gl.FRAMEBUFFER, B.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); passe(B.f, B.t.l, B.t.h, 0);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); this.utilise('copie', { uA: B.t }); this.plein(this.fImg, l, h);
+      passe(this.fImg, l, h, 1); gl.disable(gl.BLEND);
     }
     // halo lumineux et rayons de soleil
     let src = this.tImg; for (const c of this.halo) { this.utilise('reduit', { uA: src, uPx: [.5 / c.t.l, .5 / c.t.h], uSeuil: 0 }); this.plein(c.f, c.t.l, c.t.h); src = c.t; }
