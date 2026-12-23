@@ -132,7 +132,7 @@ void main(){
   gl_Position=uVP*vec4(P,1);
 }`, TETE + GLSL_VAGUES + CIEL + `
 in vec3 P;in float vOmbre;in float vD;out vec4 o;
-uniform vec3 uCam;uniform float uT;uniform sampler2D uRides,uEcume,uSillage;uniform sampler2DShadow uOmbre;uniform mat4 uLum;uniform vec3 uZone;
+uniform vec3 uCam;uniform float uT;uniform sampler2D uRides,uEcume,uSillage;uniform sampler2DShadow uOmbre;uniform mat4 uLum;uniform vec3 uZone;uniform vec4 uRequin; // x, z, cap, force
 float ggx(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(PI*d*d);}
 void main(){
   vec2 p=P.xz;vec3 V=uCam-P;float dist=length(V);V/=dist;
@@ -166,6 +166,8 @@ void main(){
   vec3 eau=vec3(.005,.046,.07)*(amb*2.5+.9*sol)+vec3(.0,.036,.046)*(.35+.65*sol)*pow(max(dot(NM,V),0.),1.2);
   eau+=vec3(.015,.34,.32)*mince*(.22+1.5*contre)*(.35+.65*max(0.,.6-.5*dot(L,NM)))*om;
   eau+=vec3(.01,.12,.12)*max(d1.x+d2.x*.3-.06,0.)*2.*(.3+contre)*sol;
+  // silhouette du requin sous la surface
+  if(uRequin.w>0.){vec2 d=p-uRequin.xy,k=vec2(sin(uRequin.z),cos(uRequin.z));float l=dot(d,k),t=dot(d,vec2(k.y,-k.x));eau*=1.-.82*uRequin.w*smoothstep(1.25,.4,length(vec2(t/(.7*(.3+.7*smoothstep(-2.6,.5,l))),l/2.7)));}
   // soleil
   vec3 H=normalize(L+V);float a=rug*rug+.012;a=mix(a,.12,smoothstep(100.,1200.,dist));
   float spec=ggx(max(dot(N,H),0.),a)*nl*.25/max(nv*.6+.25,.1);
@@ -297,6 +299,56 @@ void main(){
   c+=SOL*min(ggx(max(dot(n,H),0.),rug*rug),9.)*max(nl,0.)*om*(vPl==2?.016:mix(.045,.026,peau));
   c+=ciel(normalize(vec3(reflect(-V,n).x,abs(reflect(-V,n).y)+.02,reflect(-V,n).z)),mix(3.,7.,rug)).rgb*F*(1.-rug*.8)*(vPl==1?1.:mix(.3,.38,peau));
   c+=SOL*.05*peau*pow(1.-max(dot(n,V),0.),3.)*max(dot(L,-V)*.6+.4,0.)*alb*4.;
+  o=vec4(c,0.);
+}`];
+
+// --- Requin : la nage et la gueule sont calculées sommet par sommet, sans squelette ---
+const REQ_V = TETE + `
+layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in vec4 m;
+uniform mat4 uVP,uM;uniform float uGueule,uNage,uPli;out vec3 P,N,Q;out vec3 vMat;
+void tour(inout vec3 p,inout vec3 q,vec2 c,float t){float s=sin(t),k=cos(t);vec2 d=p.yz-c;p.yz=c+vec2(d.x*k-d.y*s,d.x*s+d.y*k);q.yz=vec2(q.y*k-q.z*s,q.y*s+q.z*k);}
+void main(){
+  vec3 p=a,q=n;
+  tour(p,q,vec2(-.16,1.42),(uGueule-.45)*m.x);
+  tour(p,q,vec2(.1,1.05),-.3*uGueule*smoothstep(1.,1.6,a.z)*(1.-.55*m.x)); // le museau se relève quand la gueule s'ouvre
+  float t=clamp((1.3-p.z)/4.,0.,1.),am=.015+.34*t*t,ph=uNage+p.z*1.35;
+  float pente=am*1.35*cos(ph)-.17*t*sin(ph)-uPli*t*.5;
+  p.x+=am*sin(ph)+uPli*t*t;q=normalize(vec3(q.x-0.,q.y,q.z-pente*q.x));
+  vec4 w=uM*vec4(p,1);P=w.xyz;N=mat3(uM)*q;Q=a;vMat=m.yzw;gl_Position=uVP*w;}`;
+SH.requinOmbre = [REQ_V, TETE + `void main(){}`];
+SH.requin = [REQ_V, TETE + CIEL + `
+in vec3 P,N,Q,vMat;out vec4 o;uniform vec3 uCam;uniform sampler2DShadow uOmbre;uniform mat4 uLum;uniform sampler2D uEcume;
+float ggx(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(PI*d*d);}
+void main(){
+  vec3 n=normalize(N),V=normalize(uCam-P),L=uSoleil;n-=2.*V*min(dot(n,V),0.);
+  vec3 g=texture(uEcume,Q.zy*vec2(.55,.8)+Q.x*.3).rgb,h=texture(uEcume,Q.zy*vec2(2.1,2.6)+Q.x).rgb;float x=abs(Q.x),occ=vMat.z,rug=.42,px=max(length(fwidth(Q))*.7,.0004);
+  // dos ardoise, ventre clair, limite irrégulière
+  float lim=-.1+.06*smoothstep(1.2,2.2,Q.z)+.1*smoothstep(-.6,-1.8,Q.z)+(g.b-.5)*.22+(h.r-.3)*.05;
+  float dos=smoothstep(-.035,.035,Q.y-lim);if(x>.56)dos=smoothstep(-.02,.02,n.y);
+  vec3 alb=mix(vec3(.60,.61,.58),mix(vec3(.105,.135,.155),vec3(.19,.215,.225),g.g*.6+h.b*.25),dos);
+  alb*=.86+.28*h.b;
+  if(x>.56)alb=mix(alb,vec3(.035,.04,.045),smoothstep(1.05,1.3,x)); // pointe des pectorales
+  float cic=smoothstep(.62,.7,texture(uEcume,Q.zy*vec2(.9,2.4)+.6).r);alb=mix(alb,vec3(.42,.42,.40),cic*.35*dos); // cicatrices
+  // ouïes
+  float br=0.;if(Q.z>.88&&Q.z<1.34&&Q.y>-.27&&Q.y<.13&&x>.2&&x<.6){float u=(Q.z+.10*pow((Q.y+.06)/.2,2.)*.35-.9)/.088,k=abs(fract(u)-.5)*.088;br=smoothstep(.011+px,.003,k)*smoothstep(-.27,-.2,Q.y)*smoothstep(.13,.07,Q.y);}
+  alb*=1.-.85*br;occ*=1.-.5*br;
+  // oeil noir et narine
+  vec2 e=vec2(Q.z-1.93,Q.y-.075);float oe=length(e);
+  if(x>.12){alb*=1.-.45*smoothstep(.075,.04,oe);float d=smoothstep(.036+px,.036-px,oe);alb=mix(alb,vec3(.004),d);rug=mix(rug,.09,d);}
+  alb*=1.-.8*smoothstep(.022,.012,length(vec2(Q.z-2.27,Q.y+.02)*vec2(.7,1.)))*step(.05,x);
+  // chair de la gueule et dents
+  float ch=vMat.y*(1.-vMat.x);alb=mix(alb,vec3(.42,.07,.065)*(.8+.4*h.g),ch);rug=mix(rug,.25,ch);
+  float lev=smoothstep(.02,.3,vMat.y)*smoothstep(.7,.3,vMat.y);alb=mix(alb,vec3(.55,.2,.18),lev*.6*(1.-vMat.x));
+  if(vMat.x>.5){alb=vec3(.86,.83,.74);rug=.22;}
+  vec4 lp=uLum*vec4(P+n*.03,1);vec3 lq=lp.xyz*.5+.5;float om=1.;
+  if(all(greaterThan(lq.xy,vec2(.01)))&&all(lessThan(lq.xy,vec2(.99)))){om=0.;for(int i=0;i<9;i++)om+=texture(uOmbre,vec3(lq.xy+vec2(i%3-1,i/3-1)*.0016,lq.z-.0004));om/=9.;}
+  float nl=max(dot(n,L),0.);om=mix(om,om*occ,.9);
+  vec3 haut=textureLod(uCiel,vec2(.5,.75),7.).rgb,hor=ciel(normalize(vec3(n.x,.12,n.z)),6.).rgb,bas=vec3(.03,.13,.15);
+  vec3 amb=mix(mix(bas,hor*.75,smoothstep(-1.,.1,n.y)),haut*1.5+.05,smoothstep(0.,1.,n.y))*occ;
+  vec3 c=alb*(SOL*.34*nl*om+amb*1.1);
+  float F=(.04+.96*pow(1.-max(dot(n,V),0.),5.))*occ;vec3 H=normalize(L+V),r=reflect(-V,n);
+  c+=SOL*min(ggx(max(dot(n,H),0.),rug*rug),9.)*nl*om*.055;
+  c+=ciel(normalize(vec3(r.x,abs(r.y)+.02,r.z)),mix(3.,7.,rug)).rgb*F*(1.-rug*.6)*.6;
   o=vec4(c,0.);
 }`];
 

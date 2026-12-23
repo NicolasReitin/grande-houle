@@ -26,5 +26,11 @@ const Son = {
     if (!this.ctx) return; const c = this.ctx;
     liste.forEach((n, i) => { const t = c.currentTime + i * pas, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 440 * 2 ** (n / 12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + .55); o.connect(g).connect(this.sortie); o.start(t); o.stop(t + .6); });
   },
+  // Coup grave : fréquence de départ et d'arrivée, durée, volume, retard, timbre.
+  coup(f0, f1, duree, vol, retard = 0, type = 'sine') { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + retard, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + duree); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + duree); o.connect(g).connect(this.sortie); o.start(t); o.stop(t + duree + .05); },
+  coeur(force) { this.coup(92, 46, .2, .75 * force); this.coup(78, 40, .24, .55 * force, .16); },
+  alerte() { this.notes([5, -1, 5, -1], .17, .16); this.coup(110, 55, .9, .3, 0, 'sawtooth'); },
+  attaque() { this.notes([12, 12, 12], .09, .2); this.coup(70, 190, .5, .28, 0, 'sawtooth'); },
+  croc() { this.coup(240, 48, .16, .9, 0, 'square'); this.coup(120, 34, .5, .9, .03); this.plouf(16); },
   bascule() { this.muet = !this.muet; if (this.ctx) this.sortie.gain.value = this.muet ? 0 : .8; return this.muet; },
 };

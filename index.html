@@ -25,12 +25,15 @@
 <body data-mode="menu">
 <canvas id="vue" aria-label="Vue du jeu"></canvas>
 
+<div id="danger"></div>
 <div id="hud">
   <div class="hg"><span class="petit">Score</span><b id="score">0</b><div id="combo"><span id="comboN">×1</span><i><u id="comboT"></u></i></div></div>
   <div id="chrono">2:00</div>
   <div class="hd"><button id="bPause" class="lien" aria-label="Pause"><span>Pause</span></button></div>
   <div class="bg"><b id="vitesse">0</b><span class="petit">km/h</span><div class="jauge"><u id="turbo"></u></div><span class="petit">Turbo</span></div>
   <div id="hauteur"><b id="hauteurN">0 m</b><span class="petit">au-dessus de l’eau</span></div>
+  <div id="alerte" role="alert"><b id="alerteT"></b><span id="alerteD"></span></div>
+  <div id="repere" hidden></div>
   <div id="annonce" aria-live="polite"><b id="aTitre"></b><span id="aDetail"></span></div>
   <p id="conseil"><span class="clavier">Accélère vers la vague, garde <kbd>Espace</kbd> enfoncé puis relâche sur la crête.</span><span id="guide" class="doigt"></span></p>
 </div>
@@ -43,8 +46,8 @@
 
 <main id="menu" class="ecran">
   <h1>Grande Houle</h1>
-  <p>Décolle sur les crêtes, enchaîne les figures et repose la planche à plat.</p>
-  <div class="choix principal"><button id="jouer" class="plein">Session de 2 minutes</button><button id="libre">Balade libre</button></div>
+  <p>Décolle sur les crêtes, enchaîne les figures et méfie-toi de l’aileron.</p>
+  <div class="choix principal"><button id="jouer" class="plein">Session de 2 minutes</button><button id="libre">Balade sans requin</button></div>
   <p id="mRecord"></p>
   <dl class="touches">
     <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Tourner, vriller en l’air</dd>
@@ -69,6 +72,7 @@
 <script src="js/vagues.js"></script>
 <script src="js/shaders.js"></script>
 <script src="js/surfeur.js"></script>
+<script src="js/requin.js"></script>
 <script src="js/son.js"></script>
 <script src="js/rendu.js"></script>
 <script src="js/jeu.js"></script>

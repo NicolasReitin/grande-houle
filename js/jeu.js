@@ -13,7 +13,8 @@ function nouveauSurfeur() {
   return {
     p, v: [0, 0, -12], cap: Math.PI, sol: true, vire: 0, charge: 0, turbo: 50, turboActif: false, haut: [0, 1, 0], roulis: 0,
     air: null, pivot: 0, chute: 0, combo: 1, comboT: 0, pose: copie(POSES.glisse), os: [], carre: 0, tremble: 0, choc: 0, mouille: .4, rattrape: 0,
-    stats: { hauteur: 0, vitesse: 0, combo: 1, figures: 0, meilleure: ['—', 0] },
+    requin: nouveauRequin(), croque: 0,
+    stats: { hauteur: 0, vitesse: 0, combo: 1, figures: 0, meilleure: ['—', 0], requins: 0, esquives: 0 },
   };
 }
 
@@ -47,6 +48,7 @@ function pilote() {
 // --- Physique ---
 function pas(dt, c) {
   const t = etat.t += dt, s = S; let { p, v } = s;
+  if (s.croque) return; // dans la gueule du requin, qui décide de sa position
   s.vire += (c.x - s.vire) * versT(9, dt);
   if (s.chute > 0) {
     s.chute -= dt; const h = hauteur(p[0], p[2], t); v[0] *= 1 - 1.4 * dt; v[2] *= 1 - 1.4 * dt; v[1] -= G * dt;
@@ -159,8 +161,11 @@ function majEmbruns(dt) {
     if (e.type && e.v[1] < 0 && e.p[1] < hauteur(e.p[0], e.p[2], etat.t, 2) - .8) continue;
     embruns[j++] = e; const x = e.age / e.vie, o = k++ * 10; D.set([...e.p, e.type ? e.taille : e.taille * (.6 + 1.5 * Math.sqrt(x)), ...e.v, e.alpha * (e.type ? 1 - x * x : Math.min(1, x * 7) * (1 - x) ** 1.4), e.rot + e.age * .3 * (e.rot > 3 ? 1 : -1), e.type], o);
   }
+  const rs = s.requin?.sillage, tr = s.requin?.trace; // sillage de l'aileron
+  if (rs) { const d = tr[tr.length - 1]; if (!d || Math.hypot(d.p[0] - rs.p[0], d.p[2] - rs.p[2]) > .7) tr.push({ ...rs, l: .3, f: 1, age: 0 }); if (d && Math.hypot(d.p[0] - rs.p[0], d.p[2] - rs.p[2]) > 4) d.fin = true; } else if (tr?.length) tr[tr.length - 1].fin = true;
   embruns.length = j; let m = 0; const T = R.dS; for (const q of trace) q.age += dt; trace = trace.filter(q => q.age < 7);
-  for (let i = 1; i < trace.length; i++) { const a = trace[i - 1], b = trace[i]; if (a.fin) continue; const pt = (q, c) => { const l = q.l + q.age * .2; T.set([q.p[0] + q.c[0] * l * c, q.p[2] + q.c[2] * l * c, c, q.f * (1 - q.age / 7) ** 1.2], m++ * 4); }; if (m > 5900) break; pt(a, -1); pt(a, 1); pt(b, 1); pt(a, -1); pt(b, 1); pt(b, -1); }
+  if (tr) { for (const q of tr) q.age += dt; while (tr[0]?.age > 4) tr.shift(); }
+  for (const L of [trace, tr || []]) for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i]; if (a.fin) continue; const pt = (q, c) => { const l = q.l + q.age * .2; T.set([q.p[0] + q.c[0] * l * c, q.p[2] + q.c[2] * l * c, c, q.f * (1 - q.age / 7) ** 1.2], m++ * 4); }; if (m > 5900) break; pt(a, -1); pt(a, 1); pt(b, 1); pt(a, -1); pt(b, 1); pt(b, -1); }
   return [k, m];
 }
 
@@ -175,7 +180,7 @@ function majCorps(dt, c) {
   // les petites vagues, absentes de la physique, soulèvent quand même la planche à l'écran
   const petit = s.air ? 0 : Math.max(...[-.6, 0, .6].map(q => hauteur(s.p[0] + Z[0] * q, s.p[2] + Z[2] * q, etat.t, 6) - hauteur(s.p[0] + Z[0] * q, s.p[2] + Z[2] * q, etat.t)));
   s.flotte = melange(s.flotte || 0, petit, versT(s.air ? 5 : 22, dt)); const p = V.add(V.mad(s.p, Y, .06), [0, s.flotte, 0]);
-  let salto = s.air ? s.air.salto : 0; if (s.chute > 0) salto = (s.dSalto || 0) + (2.3 - s.chute) * 3.2;
+  let salto = s.air ? s.air.salto : 0; if (s.chute > 0 && !s.croque) salto = (s.dSalto || 0) + (2.3 - s.chute) * 3.2;
   const vib = s.sol ? Math.sin(etat.t * 23) * .012 * lisse(8, 26, vit) : 0, base = M.axes(X, Y, Z, V.mad(p, Y, vib));
   const piv = .62, rac = M.mul(base, autour(M.euler(0, salto, 0), [0, piv, 0], [0, piv, 0]));
   // clignement des yeux, et regard plissé par la vitesse
@@ -184,7 +189,7 @@ function majCorps(dt, c) {
   const acc = V.mul(V.sub(s.v, s.vAvant || s.v), 1 / dt), al = V.len(acc); s.vAvant = [...s.v]; s.acc = V.lerp(s.acc || [0, 0, 0], al > 45 ? V.mul(acc, 45 / al) : acc, versT(9, dt));
   const elan = [0, 4, 8].map(i => -.0042 * (rac[i] * s.acc[0] + rac[i + 1] * s.acc[1] + rac[i + 2] * s.acc[2])), el = V.len(elan), em = el > .1 ? V.mul(elan, .1 / el) : elan;
   s.os = calculeOs(s.pose, rac, etat.t, s.chute <= 0 && Math.abs(angle(salto)) < 1.2 ? V.norm([Math.sin(s.cap + s.pivot), -.12, Math.cos(s.cap + s.pivot)]) : null, em, Object.assign(s.gestes ??= {}, { dt }));
-  if (s.chute > 0) { const q = 2.3 - s.chute, b = M.mul(base, M.euler(q * 2.4, q * 3.4 + 1, q * 1.7, [1.3 * q, Math.max(.1, 1.6 * Math.sin(Math.min(q * 2.2, 3.1))), .9 * q])); s.os[13] = b; }
+  if (s.chute > 0) { const q = s.croque || 2.3 - s.chute, b = M.mul(base, M.euler(q * 2.4, q * 3.4 + 1, q * 1.7, [1.3 * q, Math.max(.1, 1.6 * Math.sin(Math.min(q * 2.2, 3.1))), .9 * q])); s.os[13] = b; }
   s.corps = M.point(rac, [0, piv, 0]);
 }
 function majCam(dt) {
@@ -216,7 +221,7 @@ function interfaceJeu() {
   $('combo').classList.toggle('vu', s.combo > 1); ecrit('comboN', '×' + s.combo); $('comboT').style.transform = `scaleX(${s.comboT / 8})`;
   $('hauteur').classList.toggle('vu', !s.sol && s.chute <= 0 && s.air?.t > .4); if (s.air) ecrit('hauteurN', Math.max(0, s.p[1] - hauteur(s.p[0], s.p[2], etat.t)).toFixed(1).replace('.', ',') + ' m');
   if (etat.t > finAnnonce) $('annonce').className = '';
-  if (TACTILE) { boutons(); guide(); }
+  alerteRequin(); if (TACTILE) { boutons(); guide(); }
 }
 // Deux boutons suffisent au doigt : Saut et Turbo sur l'eau, Grab et Superman en l'air. L'anneau montre la charge du saut et la réserve de turbo.
 function boutons() {
@@ -237,7 +242,7 @@ const LECONS = [
 ];
 let lecon = +memoire('guide') || 0;
 function guide() {
-  const l = LECONS[lecon], e = $('conseil'); if (!l) { e.classList.remove('vu'); return; }
+  const l = LECONS[lecon], e = $('conseil'); if (!l || document.body.dataset.requin) { e.classList.remove('vu'); return; }
   if (l[1](S)) { lecon++; memoire('guide', lecon); e.classList.remove('vu'); guide.attend = etat.t + 1; return; }
   if (etat.t > (guide.attend || 0)) { ecrit('guide', l[0]); e.classList.add('vu'); }
 }
@@ -253,7 +258,7 @@ function montre(mode) { etat.mode = mode; document.body.dataset.mode = mode; }
 function lance(libre) { Son.demarre(); etat.libre = libre; etat.score = 0; etat.temps = DUREE; etat.pause = false; embruns = []; trace = []; const cap = S.cap; S = nouveauSurfeur(); cam = nouvelleCam(); montre('jeu'); document.body.classList.remove('pause'); if (!TACTILE) { $('conseil').classList.add('vu'); setTimeout(() => $('conseil').classList.remove('vu'), 9000); } lache(); pleinEcran(); document.activeElement?.blur(); Son.notes([-5, 0, 7]); }
 function termine() {
   const s = S, r = record(), n = etat.score > r; if (n) record(etat.score); ecrit('fScore', nb(etat.score)); ecrit('fRecord', n && etat.score ? 'Nouveau record' : `Record : ${nb(Math.max(r, etat.score))}`);
-  const l = [['Meilleure figure', s.stats.meilleure[1] ? `${s.stats.meilleure[0]} (${nb(s.stats.meilleure[1])})` : 'Aucune'], ['Saut le plus haut', `${s.stats.hauteur.toFixed(1).replace('.', ',')} m`], ['Vitesse maximale', `${nb(s.stats.vitesse * 3.6)} km/h`], ['Meilleur combo', `×${s.stats.combo}`], ['Figures réussies', nb(s.stats.figures)]];
+  const l = [['Meilleure figure', s.stats.meilleure[1] ? `${s.stats.meilleure[0]} (${nb(s.stats.meilleure[1])})` : 'Aucune'], ['Saut le plus haut', `${s.stats.hauteur.toFixed(1).replace('.', ',')} m`], ['Vitesse maximale', `${nb(s.stats.vitesse * 3.6)} km/h`], ['Meilleur combo', `×${s.stats.combo}`], ['Figures réussies', nb(s.stats.figures)], ...(s.stats.requins ? [['Requins esquivés', `${s.stats.esquives} sur ${s.stats.requins}`]] : [])];
   $('fStats').replaceChildren(...l.flatMap(([a, b]) => { const d = document.createElement('dt'), e = document.createElement('dd'); d.textContent = a; e.textContent = b; return [d, e]; }));
   montre('fin'); Son.notes([0, 4, 7, 12], .14); if (!TACTILE) $('rejouer').focus({ preventScroll: true });
 }
@@ -294,13 +299,14 @@ function branche() {
 // --- Boucle principale ---
 let reste = 0, nE = 0, nS = 0;
 function avance(dt, forcees) {
+  dt = ralenti(dt);
   const c = forcees || (etat.mode === 'jeu' ? commandes() : pilote()); reste += dt; while (reste >= 1 / 120) { pas(1 / 120, c); reste -= 1 / 120; }
   if (S.comboT > 0 && S.sol) { S.comboT -= dt; if (S.comboT <= 0) { S.combo = 1; S.comboT = 0; } }
   if (etat.mode === 'jeu') { if (!etat.libre) { etat.temps -= dt; if (etat.temps <= 0 && S.sol) termine(); } }
-  majCorps(dt, c); majCam(dt);[nE, nS] = majEmbruns(dt);
+  majRequin(dt); majCorps(dt, c); majCam(dt);[nE, nS] = majEmbruns(dt);
   Son.regle(V.len(S.v), S.sol && S.chute <= 0, S.carre, lisse(1.4, 0, Math.abs(angle(phaseHoule(S.p[0], S.p[2], etat.t)))));
 }
-const image = dt => R.dessine({ t: etat.t, dt, ...cam, os: S.os, centre: S.p, corps: S.corps, nE, nS, choc: S.choc, mouille: S.mouille, cligne: S.cligne });
+const image = dt => R.dessine({ t: etat.t, dt, ...cam, os: S.os, centre: S.p, corps: S.corps, nE, nS, choc: S.choc, mouille: S.mouille, cligne: S.cligne, requin: S.requin?.vue });
 let avantT = 0, lent = 0, vite = 0, patience = 240, remontee = false, moy = 1 / 60, seuil = .021, essai = null;
 function boucle(ms) {
   requestAnimationFrame(boucle); const reel = (ms - avantT) / 1000, dt = Math.min(.05, reel); avantT = ms; if (dt <= 0) return;

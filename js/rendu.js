@@ -11,7 +11,7 @@ class Rendu {
     const d = Math.min(devicePixelRatio || 1, 1.5); this.echelle = !leger ? 1 : mobile ? borne(Math.sqrt(7.5e5 / (canvas.clientWidth * canvas.clientHeight * d * d || 1)), .4, 1) : .5; this.prog = {};
     for (const k in SH) this.prog[k] = this.programme(k, ...SH[k]);
     this.vide = gl.createVertexArray();
-    this.creeTextures(); this.creeEau(); this.creeSurfeur(); this.creeEmbruns(); this.creeSillage();
+    this.creeTextures(); this.creeEau(); this.creeSurfeur(); this.creeRequin(); this.creeEmbruns(); this.creeSillage();
     this.avant = null;
   }
   // Vrai si le navigateur calcule l'image avec le processeur, sans carte graphique.
@@ -97,6 +97,11 @@ class Rendu {
     [[m.pos, 3], [m.nor, 3], [m.os, 4], [m.poids, 4]].forEach(([d, n], i) => { this.tampon(new Float32Array(d), gl.ARRAY_BUFFER); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
     this.tampon(new Uint32Array(m.tri), gl.ELEMENT_ARRAY_BUFFER); this.nSurf = m.tri.length;
   }
+  creeRequin() {
+    const gl = this.gl, m = corpsRequin(this.leger); this.vaoReq = gl.createVertexArray(); gl.bindVertexArray(this.vaoReq);
+    [[m.pos, 3], [m.nor, 3], [m.mat, 4]].forEach(([d, n], i) => { this.tampon(new Float32Array(d), gl.ARRAY_BUFFER); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
+    this.tampon(new Uint32Array(m.tri), gl.ELEMENT_ARRAY_BUFFER); this.nReq = m.tri.length; this.essais = 3;
+  }
   creeEmbruns() {
     const gl = this.gl; this.maxE = 5000; this.dE = new Float32Array(this.maxE * 10); this.vaoE = gl.createVertexArray(); gl.bindVertexArray(this.vaoE); this.bE = this.tampon(this.dE, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
     [[4, 0], [4, 16], [2, 32]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); gl.vertexAttribDivisor(i, 1); });
@@ -117,9 +122,10 @@ class Rendu {
     this.halo = []; let a = l, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); const t = T(a, b, gl.RGBA16F, 0, 0, {}); this.halo.push({ t, f: F(t) }); }
     const r = T(this.halo[1].t.l, this.halo[1].t.h, gl.RGBA16F, 0, 0, {}); this.ray = { t: r, f: F(r) };
   }
-  dessine(s) { // s : scène { t, dt, oeil, cible, haut, fov, os, centre, nE, nS, choc, mouille, cligne }
+  dessine(s) { // s : scène { t, dt, oeil, cible, haut, fov, os, centre, nE, nS, choc, mouille, cligne, requin }
     const gl = this.gl; this.taille(); const { l, h } = this, ratio = l / h;
-    const VP = M.mul(M.perspective(s.fov, ratio, .15, 12000), M.vue(s.oeil, s.cible, s.haut)), inv = M.inverse(VP), av = V.norm(V.sub(s.cible, s.oeil));
+    // les premières images dessinent un requin réduit à un point : la carte graphique est prête quand il surgit en pleine partie
+    const VP = M.mul(M.perspective(s.fov, ratio, .15, 12000), M.vue(s.oeil, s.cible, s.haut)), inv = M.inverse(VP), rq = s.requin || (this.essais-- > 0 ? { M: new Array(16).fill(0), gueule: 0, nage: 0, pli: 0, ombre: true } : null), uR = rq && { uM: rq.M, uGueule: rq.gueule, uNage: rq.nage, uPli: rq.pli }, av = V.norm(V.sub(s.cible, s.oeil));
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     // vaguelettes
     const o = new Float32Array(44 * 4); this.rides.forEach((r, i) => o.set([r.x, r.y, r.p, (r.f - r.w * s.t) % (2 * Math.PI)], i * 4));
@@ -132,13 +138,15 @@ class Rendu {
     const lum = M.mul(M.ortho(3.4, 1, 260), M.vue(V.mad(s.corps, SOLEIL, 60), s.corps, [0, 1, 0])), os = new Float32Array(s.os.flat());
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fOmbre); gl.viewport(0, 0, 1024, 1024); gl.clear(gl.DEPTH_BUFFER_BIT);
     this.utilise('surfeurOmbre', { uVP: lum, uOs: os }); gl.bindVertexArray(this.vaoSurf); if (!s.cache) gl.drawElements(gl.TRIANGLES, this.nSurf, gl.UNSIGNED_INT, 0);
+    if (rq?.ombre) { this.utilise('requinOmbre', { uVP: lum, ...uR }); gl.bindVertexArray(this.vaoReq); gl.drawElements(gl.TRIANGLES, this.nReq, gl.UNSIGNED_INT, 0); }
     // scène
     const com = { uVP: VP, uCam: s.oeil, uSoleil: SOLEIL, uCiel: this.tCiel, uT: s.t, uEcume: this.tEcume, uOmbre: this.tOmbre, uLum: lum };
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fMs); gl.viewport(0, 0, l, h); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST); this.utilise('fond', { ...com, uInvVP: inv }); gl.bindVertexArray(this.vide); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
     if (!s.cache) { this.utilise('surfeur', { ...com, uOs: os, uMouille: s.mouille, uCligne: s.cligne || 0 }); gl.bindVertexArray(this.vaoSurf); gl.drawElements(gl.TRIANGLES, this.nSurf, gl.UNSIGNED_INT, 0); }
+    if (rq) { this.utilise('requin', { ...com, ...uR }); gl.bindVertexArray(this.vaoReq); gl.drawElements(gl.TRIANGLES, this.nReq, gl.UNSIGNED_INT, 0); }
     const demi = Math.min(Math.PI, Math.atan(Math.tan(s.fov / 2) * ratio) + .35 + Math.abs(av[1]) * 1.4), recul = 4;
-    this.utilise('eau', { ...com, uEventail: [Math.atan2(av[0], av[2]), demi, s.oeil[0] - av[0] * recul, s.oeil[2] - av[2] * recul], uRides: this.tRides, uSillage: this.tSil, uZone: zone });
+    this.utilise('eau', { ...com, uEventail: [Math.atan2(av[0], av[2]), demi, s.oeil[0] - av[0] * recul, s.oeil[2] - av[2] * recul], uRides: this.tRides, uSillage: this.tSil, uZone: zone, uRequin: rq?.eau || [0, 0, 0, 0] });
     gl.bindVertexArray(this.vaoEau); gl.drawElements(gl.TRIANGLES, this.nEau, gl.UNSIGNED_INT, 0);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fMs); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fRes); gl.blitFramebuffer(0, 0, l, h, 0, 0, l, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     gl.disable(gl.DEPTH_TEST);
@@ -161,6 +169,6 @@ class Rendu {
     for (let i = 5; i > 0; i--) { const a = this.halo[i], b = this.halo[i - 1]; this.utilise('agrandit', { uA: a.t, uPx: [.5 / a.t.l, .5 / a.t.h] }); this.plein(b.f, b.t.l, b.t.h); }
     gl.disable(gl.BLEND);
     this.utilise('finale', { uImg: this.tImg, uProf: this.tProf, uHalo: this.halo[0].t, uRayons: this.ray.t, uInvVP: inv, uAvant: this.avant || VP, uFlou: Math.min(2, .0125 / Math.max(s.dt, .004)), uT: s.t, uRatio: ratio, uChoc: s.choc || 0 });
-    this.plein(null, l, h); this.avant = VP;
+    this.plein(null, l, h); this.avant = this.VP = VP;
   }
 }
